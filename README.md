@@ -60,13 +60,25 @@ My Drive/
 └── Colab Notebooks/
 ```
 
-The five Google Docs that accumulate session history (`Claude Session Summaries`, `Claude Raw Session Transcripts`, `Claude Session Index`, `Claude Latest Session`, `Claude Session Notes`) are created automatically by the pipeline on first run inside `claude_logs/`. You do not need to create them manually.
+### 2. Create the five Google Docs
 
-### 2. Add the Colab notebook to Drive
+The pipeline writes session history to five Google Docs inside `claude_logs/`. Create them manually now so they are ready to add as NotebookLM sources in the next step.
+
+In Google Drive, create the following blank Google Docs inside the `claude_logs/` folder, using exactly these names:
+
+- `Claude Session Summaries`
+- `Claude Raw Session Transcripts`
+- `Claude Session Index`
+- `Claude Latest Session`
+- `Claude Session Notes`
+
+The pipeline will append to these docs each time it runs. You do not need to add any content to them now.
+
+### 3. Add the Colab notebook to Drive
 
 Upload `scripts/gemini_summarizer.ipynb` to your `Colab Notebooks/` folder in Drive, or open it directly in Colab from the repository and save a copy to Drive.
 
-### 3. Create two NotebookLM notebooks
+### 4. Create two NotebookLM notebooks
 
 Go to [notebooklm.google.com](https://notebooklm.google.com) and create two notebooks:
 
@@ -76,9 +88,9 @@ Go to [notebooklm.google.com](https://notebooklm.google.com) and create two note
 Note the ID of each notebook from its URL:
 `https://notebooklm.google.com/notebook/<NOTEBOOK_ID>`
 
-### 4. Add Google Docs as sources in NotebookLM
+### 5. Add Google Docs as sources in NotebookLM
 
-After the Colab pipeline has run for the first time (Step 7), return here and add the five Google Docs as live sources in your notebooks:
+Add the Google Docs you created in Step 2 as live sources in each notebook:
 
 **Session Summaries notebook** — add four docs:
 - Claude Session Summaries
@@ -91,11 +103,9 @@ After the Colab pipeline has run for the first time (Step 7), return here and ad
 
 To add a Google Doc as a source: open the notebook → Add source → Google Drive → select the doc.
 
-> **Note:** The Google Docs won't exist yet if this is your first setup. Complete Step 7 first to create them, then return here to add them as sources.
+### 6. Configure the scripts
 
-### 5. Configure the scripts
-
-**`scripts/notebooklm_refresh.py`** — replace the two placeholder notebook IDs in the `NOTEBOOKS` config block with your actual IDs from Step 3:
+**`scripts/notebooklm_refresh.py`** — replace the two placeholder notebook IDs in the `NOTEBOOKS` config block with your actual IDs from Step 4:
 
 ```python
 NOTEBOOKS = [
@@ -114,7 +124,7 @@ NOTEBOOKS = [
 - **Notebook ID:** `YOUR_RAW_TRANSCRIPTS_NOTEBOOK_ID`
 ```
 
-### 6. Create a Claude Project and populate the project store
+### 7. Create a Claude Project and populate the project store
 
 1. In Claude, create a new Project.
 2. In the Project's system prompt, paste the following instruction (replacing the placeholder with your actual Session Summaries notebook ID):
@@ -125,10 +135,6 @@ NOTEBOOKS = [
    - `docs/claude-project-readme.md`
    - `docs/system-overview.md`
    - `docs/directive-system.md`
-
-### 7. Run the pipeline for the first time
-
-Drop any `.md` transcript file into `claude_logs/` in Drive (even a placeholder file), open `gemini_summarizer.ipynb` in Colab, and run it. This will create the five Google Docs automatically. Then complete Step 4 above to add them as NotebookLM sources.
 
 ### 8. Authenticate the refresh script
 
