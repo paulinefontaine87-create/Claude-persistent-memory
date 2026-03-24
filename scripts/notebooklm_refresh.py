@@ -1,10 +1,11 @@
 """
-notebooklm_refresh — v0.3.0
+notebooklm_refresh — v0.3.1
 
 Purpose:
   Refreshes all Google Drive sources in the Session Summaries and Raw Session
   Transcripts NotebookLM notebooks. Discovers sources at runtime by listing
   each notebook's sources, so no source IDs need to be maintained here.
+
   Run this after the Colab pipeline has finished writing to the Google Docs,
   to ensure NotebookLM reflects the latest session content.
 
@@ -27,6 +28,9 @@ Trigger:
 Notes:
   - Requires a valid notebooklm-py auth session. Run `notebooklm login` once
     to authenticate; credentials are stored locally and reused on subsequent runs.
+  - If credentials have expired, a ValueError is raised by NotebookLMClient.
+    The script catches this, prints a clear message, and exits without proceeding.
+    Re-authenticate with `notebooklm login` and re-run.
   - Source discovery uses client.sources.list(), consistent with the library's
     namespaced API design. Only notebook IDs need updating if notebooks change.
   - Refresh failures are non-fatal: the script warns and continues rather than
@@ -40,20 +44,24 @@ from notebooklm import NotebookLMClient
 # --- Config ---
 # Replace these with the notebook IDs from your own NotebookLM setup.
 # See the setup guide in the repository README for instructions.
-
 NOTEBOOKS = [
     {"name": "Session Summaries",       "id": "YOUR_SESSION_SUMMARIES_NOTEBOOK_ID"},
     {"name": "Raw Session Transcripts", "id": "YOUR_RAW_TRANSCRIPTS_NOTEBOOK_ID"},
 ]
 
 # --- Refresh ---
-
 async def refresh_all():
     """Discover and refresh all sources in each configured notebook."""
-    async with await NotebookLMClient.from_storage() as client:
+    try:
+        client_ctx = await NotebookLMClient.from_storage()
+    except ValueError as e:
+        print(f"ERROR: NotebookLM authentication failed — {e}")
+        print("Run 'notebooklm login' to re-authenticate, then retry.")
+        return
+
+    async with client_ctx as client:
         for notebook in NOTEBOOKS:
             print(f"--- {notebook['name']} ---")
-
             try:
                 sources = await client.sources.list(notebook["id"])
             except Exception as e:
@@ -74,7 +82,7 @@ async def refresh_all():
                 except Exception as e:
                     print(f"  WARNING: failed to refresh '{source.title}': {e}")
 
-        print("--- done ---")
+    print("--- done ---")
 
 if __name__ == "__main__":
     asyncio.run(refresh_all())
