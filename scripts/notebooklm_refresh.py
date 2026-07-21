@@ -28,9 +28,12 @@ Trigger:
 Notes:
   - Requires a valid notebooklm-py auth session. Run `notebooklm login` once
     to authenticate; credentials are stored locally and reused on subsequent runs.
-  - If credentials have expired, a ValueError is raised by NotebookLMClient.
-    The script catches this, prints a clear message, and exits without proceeding.
+  - If credentials are missing or expired, NotebookLMClient raises — a missing
+    storage file surfaces as FileNotFoundError, not ValueError. The script
+    catches both, prints a clear message, and exits without proceeding.
     Re-authenticate with `notebooklm login` and re-run.
+  - Notebooks whose id is still a `YOUR_..._ID` placeholder are skipped, so a
+    partially configured setup reports cleanly instead of erroring per notebook.
   - Source discovery uses client.sources.list(), consistent with the library's
     namespaced API design. Only notebook IDs need updating if notebooks change.
   - Refresh failures are non-fatal: the script warns and continues rather than
@@ -52,16 +55,31 @@ NOTEBOOKS = [
 # --- Refresh ---
 async def refresh_all():
     """Discover and refresh all sources in each configured notebook."""
+    def _auth_failed(exc):
+        print(f"ERROR: NotebookLM authentication failed — {exc}")
+        print("Run 'notebooklm login' to authenticate, then retry.")
+
+    # from_storage() is a context manager, not a coroutine; awaiting it is
+    # deprecated in notebooklm-py >=0.7. Missing credentials surface as
+    # FileNotFoundError when the context is entered, so guard both steps.
     try:
-        client_ctx = await NotebookLMClient.from_storage()
-    except ValueError as e:
-        print(f"ERROR: NotebookLM authentication failed — {e}")
-        print("Run 'notebooklm login' to re-authenticate, then retry.")
+        client_ctx = NotebookLMClient.from_storage()
+    except (ValueError, OSError) as e:
+        _auth_failed(e)
         return
 
-    async with client_ctx as client:
+    try:
+        client = await client_ctx.__aenter__()
+    except (ValueError, OSError) as e:
+        _auth_failed(e)
+        return
+
+    try:
         for notebook in NOTEBOOKS:
             print(f"--- {notebook['name']} ---")
+            if notebook["id"].startswith("YOUR_"):
+                print("  SKIPPED: notebook id not configured")
+                continue
             try:
                 sources = await client.sources.list(notebook["id"])
             except Exception as e:
@@ -81,6 +99,8 @@ async def refresh_all():
                     print(f"  refreshed: {source.title}")
                 except Exception as e:
                     print(f"  WARNING: failed to refresh '{source.title}': {e}")
+    finally:
+        await client_ctx.__aexit__(None, None, None)
 
     print("--- done ---")
 
